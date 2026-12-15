@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: reels
+      POSTGRES_USER: reels
+      POSTGRES_PASSWORD: reels
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  worker:
+    build: ./worker
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      BACKEND_URL: http://backend:8080
+    volumes:
+      - data:/data
+      - models:/models
+
+  backend:
+    build: ./backend
+    depends_on: [db, worker]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/reels
+      DB_USER: reels
+      DB_PASSWORD: reels
+      DATA_DIR: /data
+      WORKER_URL: http://worker:8000
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "8081:8080"
+    volumes:
+      - data:/data
+
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    ports:
+      - "3000:80"
+
+volumes:
+  pgdata:
+  data:
+  models:

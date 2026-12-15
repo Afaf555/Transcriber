@@ -1,0 +1,29 @@
+import os
+
+DATA_DIR = os.getenv("DATA_DIR", "/data")
+BACKEND_URL = os.getenv("BACKEND_URL", "http://backend:8080")
+HF_TOKEN = os.getenv("HF_TOKEN", "")
+
+WORKER_CONCURRENCY = int(os.getenv("WORKER_CONCURRENCY", "2"))
+TORCH_THREADS = int(os.getenv("TORCH_THREADS", "2"))
+
+DIARIZATION_MODEL = os.getenv("DIARIZATION_MODEL", "pyannote/speaker-diarization-3.1")
+MAX_SPEAKERS = 2
+
+WHISPER_BASE = "openai/whisper-large-v3-turbo"
+WHISPER_LORA = "vezilka-ai/vezilka-whisper-large-v3-turbo-mk-lora"
+MOONSHINE_BASE = "vezilka-ai/vezilka-moonshine-base-mk"
+MOONSHINE_TINY = "vezilka-ai/vezilka-moonshine-tiny-mk-lr5e-4"
+
+WHISPER_NUM_BEAMS = int(os.getenv("WHISPER_NUM_BEAMS", "1"))
+
+MAX_SEGMENT_SEC = float(os.getenv("MAX_SEGMENT_SEC", "20"))
+MIN_SEGMENT_SEC = 0.3
+MERGE_GAP_SEC = 0.5
+
+LLM_MODEL = os.getenv("LLM_MODEL", "")
+LLM_CORRECT_TEXT = os.getenv("LLM_CORRECT_TEXT", "true").lower() == "true"
+LLM_TIMEOUT_SEC = int(os.getenv("LLM_TIMEOUT_SEC", "120"))
+
+QUALITY_WEIGHT = float(os.getenv("QUALITY_WEIGHT", "0.7"))
+SPEED_WEIGHT = 1.0 - QUALITY_WEIGHT
