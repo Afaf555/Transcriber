@@ -43,6 +43,21 @@ def diarize(audio: np.ndarray, sample_rate: int) -> list[tuple[float, float, str
             for turn, _, label in result.itertracks(yield_label=True)]
 
 
+def _resolve_overlaps(segments: list[Segment]) -> list[Segment]:
+    """PyAnnote marks overlapping speech for both speakers. Transcribing both would
+    duplicate the text, so: a segment fully inside another is dropped (short interjection),
+    a partial overlap cuts the previous segment where the next speaker starts."""
+    result: list[Segment] = []
+    for seg in sorted(segments, key=lambda s: (s.start, -s.end)):
+        if result and seg.start < result[-1].end:
+            prev = result[-1]
+            if seg.end <= prev.end:
+                continue
+            prev.end = seg.start
+        result.append(seg)
+    return [s for s in result if s.duration > 0]
+
+
 def build_segments(turns: list[tuple[float, float, str]], audio_duration: float) -> list[Segment]:
     if not turns:
         turns = [(0.0, audio_duration, "SPEAKER_00")]
@@ -61,6 +76,7 @@ def build_segments(turns: list[tuple[float, float, str]], audio_duration: float)
         else:
             merged.append(Segment(start, end, spk))
 
+    merged = _resolve_overlaps(merged)
     merged = [s for s in merged if s.duration >= config.MIN_SEGMENT_SEC]
 
     result: list[Segment] = []

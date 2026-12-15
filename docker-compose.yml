@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: reels
       POSTGRES_PASSWORD: reels
     ports:
-      - "5433:5432"
+      - "5434:5432"   # 5433 is taken by another project
     volumes:
       - pgdata:/var/lib/postgresql/data
 

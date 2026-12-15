@@ -18,12 +18,14 @@ MOONSHINE_TINY = "vezilka-ai/vezilka-moonshine-tiny-mk-lr5e-4"
 WHISPER_NUM_BEAMS = int(os.getenv("WHISPER_NUM_BEAMS", "1"))
 
 MAX_SEGMENT_SEC = float(os.getenv("MAX_SEGMENT_SEC", "20"))
-MIN_SEGMENT_SEC = 0.3
+# shorter segments are mostly breaths/laughs and make the models hallucinate
+MIN_SEGMENT_SEC = float(os.getenv("MIN_SEGMENT_SEC", "0.6"))
+SEGMENT_PAD_SEC = 0.15
 MERGE_GAP_SEC = 0.5
 
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 LLM_CORRECT_TEXT = os.getenv("LLM_CORRECT_TEXT", "true").lower() == "true"
 LLM_TIMEOUT_SEC = int(os.getenv("LLM_TIMEOUT_SEC", "120"))
 
-QUALITY_WEIGHT = float(os.getenv("QUALITY_WEIGHT", "0.7"))
+QUALITY_WEIGHT = float(os.getenv("QUALITY_WEIGHT", "0.85"))
 SPEED_WEIGHT = 1.0 - QUALITY_WEIGHT

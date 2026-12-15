@@ -1,3 +1,4 @@
+import re
 import threading
 import time
 
@@ -5,6 +6,37 @@ import numpy as np
 
 from . import config
 from .audio import SAMPLE_RATE
+
+
+# Keep only Cyrillic/Latin letters, digits and basic punctuation; drops e.g. Thai 'เฮ'
+# or '。' that the models invent on noise
+_FOREIGN = re.compile(r"[^0-9A-Za-zÀ-ɏЀ-ӿ\s.,!?;:'\"()%–-]")
+
+
+def _collapse(words: list[str], n: int) -> list[str]:
+    """Keep at most 2 consecutive repeats of any n-word phrase."""
+    out, i = [], 0
+    while i < len(words):
+        chunk = words[i:i + n]
+        key = [w.lower().strip(".,!?") for w in chunk]
+        reps = 1
+        while len(chunk) == n and [w.lower().strip(".,!?") for w in
+                                   words[i + reps * n:i + (reps + 1) * n]] == key:
+            reps += 1
+        if reps > 2:
+            out.extend(chunk * 2)
+            i += n * reps
+        else:
+            out.append(words[i])
+            i += 1
+    return out
+
+
+def clean_text(text: str) -> str:
+    words = _FOREIGN.sub(" ", text).split()
+    for n in (3, 2, 1):
+        words = _collapse(words, n)
+    return re.sub(r"\s+([.,!?;:])", r"\1", " ".join(words)).strip()
 
 
 class AsrModel:
@@ -31,7 +63,7 @@ class AsrModel:
         self.ensure_loaded()
         import torch
         with self._run_lock, torch.inference_mode():
-            return self._transcribe(audio).strip()
+            return clean_text(self._transcribe(audio))
 
 
 class WhisperLoraModel(AsrModel):
@@ -56,29 +88,38 @@ class WhisperLoraModel(AsrModel):
 
 
 class MoonshineModel(AsrModel):
-    def __init__(self, name: str, repo: str):
+    def __init__(self, name: str, repo: str, base_repo: str):
         super().__init__()
         self.name = name
         self.repo = repo
+        # The Vezilka repos have no preprocessor_config.json -> the feature extractor
+        # comes from the original UsefulSensors model (same audio front-end)
+        self.base_repo = base_repo
 
     def _load(self):
-        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
-        self.processor = AutoProcessor.from_pretrained(self.repo)
+        from huggingface_hub import hf_hub_download
+        from transformers import AutoFeatureExtractor, AutoModelForSpeechSeq2Seq, PreTrainedTokenizerFast
+        self.feature_extractor = AutoFeatureExtractor.from_pretrained(self.base_repo)
+        # tokenizer_config.json names a Transformers v5 class (TokenizersBackend),
+        # so the tokenizer is built directly from tokenizer.json
+        self.tokenizer = PreTrainedTokenizerFast(
+            tokenizer_file=hf_hub_download(self.repo, "tokenizer.json"))
         self.model = AutoModelForSpeechSeq2Seq.from_pretrained(self.repo)
         self.model.eval()
 
     def _transcribe(self, audio):
-        inputs = self.processor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt")
+        inputs = self.feature_extractor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt")
         seconds = len(audio) / SAMPLE_RATE
+        # Decoder has 194 positions -> never ask for more than 192 tokens
         max_tokens = min(192, max(16, int(seconds * 13)))
         ids = self.model.generate(**inputs, max_new_tokens=max_tokens)
-        return self.processor.batch_decode(ids, skip_special_tokens=True)[0]
+        return self.tokenizer.batch_decode(ids, skip_special_tokens=True)[0]
 
 
 MODELS: list[AsrModel] = [
     WhisperLoraModel(),
-    MoonshineModel("moonshine-base-mk", config.MOONSHINE_BASE),
-    MoonshineModel("moonshine-tiny-mk", config.MOONSHINE_TINY),
+    MoonshineModel("moonshine-base-mk", config.MOONSHINE_BASE, "UsefulSensors/moonshine-base"),
+    MoonshineModel("moonshine-tiny-mk", config.MOONSHINE_TINY, "UsefulSensors/moonshine-tiny"),
 ]
 
 
@@ -88,7 +129,9 @@ def transcribe_segments(model: AsrModel, audio: np.ndarray, segments,
     texts = []
     elapsed = 0.0
     for i, seg in enumerate(segments):
-        chunk = audio[int(seg.start * SAMPLE_RATE):int(seg.end * SAMPLE_RATE)]
+        start = max(0.0, seg.start - config.SEGMENT_PAD_SEC)
+        end = seg.end + config.SEGMENT_PAD_SEC
+        chunk = audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]
         started = time.perf_counter()
         texts.append(model.transcribe(chunk) if len(chunk) > 0 else "")
         elapsed += time.perf_counter() - started
