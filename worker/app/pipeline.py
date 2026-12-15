@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import time
 import traceback
 
 import requests
@@ -41,9 +42,14 @@ def process(video_id: int, input_path: str) -> None:
         duration = len(audio) / SAMPLE_RATE
 
         report(video_id, "DIARIZING", 10, "Дијаризација (PyAnnote)")
-        segments = build_segments(diarize(audio, SAMPLE_RATE), duration)
+        t0 = time.perf_counter()
+        segments = build_segments(diarize(audio, SAMPLE_RATE), duration, audio, SAMPLE_RATE)
         speakers = len({s.speaker for s in segments})
-        report(video_id, "DIARIZING", 25, f"Пронајдени говорници: {speakers}, сегменти: {len(segments)}")
+        diar_sec = time.perf_counter() - t0
+        log.info("Video %s: %.0f s audio, diarization %.1f s, %d speakers, %d segments",
+                 video_id, duration, diar_sec, speakers, len(segments))
+        report(video_id, "DIARIZING", 25,
+               f"Говорници: {speakers}, сегменти: {len(segments)} (дијаризација {diar_sec:.0f} s)")
 
         results: dict[str, dict] = {}
         span = 55 / len(MODELS)
@@ -56,6 +62,7 @@ def process(video_id: int, input_path: str) -> None:
                        f"{name}: {done}/{total} сегменти")
 
             texts, seconds = transcribe_segments(model, audio, segments, on_progress)
+            log.info("Video %s: %s %.1f s", video_id, model.name, seconds)
             results[model.name] = {"texts": texts, "seconds": seconds}
 
         report(video_id, "SELECTING_MODEL", 82,

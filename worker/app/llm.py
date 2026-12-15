@@ -64,20 +64,42 @@ def judge(results: dict[str, dict], segments) -> dict[str, float] | None:
 
 
 def correct(texts: list[str]) -> list[str]:
+    """Fix only obvious spelling/punctuation. The answer is keyed by line number, so a model
+    that skips or merges a line only loses that line's fix, not the whole correction."""
     if not enabled() or not config.LLM_CORRECT_TEXT or not any(texts):
         return texts
-    numbered = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(texts))
+    numbered = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(texts) if t)
     prompt = (
         "Below are numbered Macedonian subtitle lines from speech recognition.\n"
         "Fix only obvious spelling, capitalisation and punctuation errors. "
-        "Do NOT add, remove, translate or rephrase content. Keep Cyrillic.\n"
-        f"Answer ONLY with JSON: {{\"lines\": [exactly {len(texts)} strings]}}\n\n{numbered}"
+        "Do NOT add, remove, translate, merge or rephrase content. Keep Cyrillic.\n"
+        "Answer ONLY with JSON mapping line number to corrected line, e.g. "
+        "{\"1\": \"...\", \"2\": \"...\"}\n\n" + numbered
     )
     try:
-        fixed = _parse_json(_complete(prompt))["lines"]
-        if len(fixed) != len(texts):
-            raise ValueError(f"Expected {len(texts)} lines, got {len(fixed)}")
-        return [str(f).strip() for f in fixed]
+        data = _parse_json(_complete(prompt))
+        if isinstance(data.get("lines"), list):  # model used the old list format
+            data = {str(i + 1): t for i, t in enumerate(data["lines"])}
+        fixed = list(texts)
+        applied = 0
+        for key, value in data.items():
+            i = int(str(key).strip(". ")) - 1
+            new = str(value).strip()
+            # reject answers that rewrite the line instead of correcting it
+            if 0 <= i < len(texts) and new and _similar(texts[i], new):
+                fixed[i] = new
+                applied += 1
+        log.info("LLM correction applied to %d/%d lines", applied, sum(1 for t in texts if t))
+        return fixed
     except Exception as e:
         log.warning("LLM correction failed, keeping raw text: %s", e)
         return texts
+
+
+def _similar(a: str, b: str) -> bool:
+    import jiwer
+    from .selection import normalize
+    na, nb = normalize(a), normalize(b)
+    if not na:
+        return False
+    return jiwer.wer(na, nb) <= 0.5

@@ -43,6 +43,16 @@ public class VideoJobController {
         return ResponseEntity.ok(videoJobApplicationService.findById(id));
     }
 
+    @Operation(summary = "Play the video with subtitles in the browser (supports seeking via Range requests)")
+    @GetMapping("/{id}/stream")
+    public ResponseEntity<Resource> stream(@PathVariable Long id) {
+        // Spring answers Range headers for Resource bodies itself (206 Partial Content)
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().build().toString())
+                .contentType(MediaType.parseMediaType("video/mp4"))
+                .body(videoJobApplicationService.loadOutput(id));
+    }
+
     @Operation(summary = "Download the video with burned-in subtitles (only when FINISHED)")
     @GetMapping("/{id}/download")
     public ResponseEntity<Resource> download(@PathVariable Long id) {

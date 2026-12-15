@@ -29,6 +29,14 @@ def _get_pipeline():
                 raise RuntimeError("HF_TOKEN is not set (needed for pyannote)")
             _pipeline = Pipeline.from_pretrained(config.DIARIZATION_MODEL,
                                                  use_auth_token=config.HF_TOKEN)
+            # default batch sizes are tiny; bigger batches are much faster on CPU
+            _pipeline.segmentation_batch_size = 32
+            _pipeline.embedding_batch_size = 32
+            # PyAnnote slides a 10 s window with a 1 s step -> ~10 passes over every second
+            # of audio (and as many speaker embeddings). A bigger step is several times faster
+            # on CPU and still more than precise enough for subtitles.
+            if hasattr(_pipeline, "_segmentation") and hasattr(_pipeline._segmentation, "step"):
+                _pipeline._segmentation.step = config.DIARIZATION_STEP_SEC
     return _pipeline
 
 
@@ -43,22 +51,52 @@ def diarize(audio: np.ndarray, sample_rate: int) -> list[tuple[float, float, str
             for turn, _, label in result.itertracks(yield_label=True)]
 
 
-def _resolve_overlaps(segments: list[Segment]) -> list[Segment]:
+def _quietest_point(audio: np.ndarray | None, sample_rate: int, lo: float, hi: float) -> float:
+    """Time in [lo, hi] with the lowest energy (a pause between words). Middle if no audio."""
+    if audio is None or hi - lo < 0.1:
+        return (lo + hi) / 2
+    frame = int(0.05 * sample_rate)  # 50 ms windows
+    start, end = int(lo * sample_rate), int(hi * sample_rate)
+    window = audio[start:end]
+    n = len(window) // frame
+    if n == 0:
+        return (lo + hi) / 2
+    energy = np.sqrt((window[:n * frame].reshape(n, frame) ** 2).mean(axis=1))
+    return lo + (int(np.argmin(energy)) + 0.5) * frame / sample_rate
+
+
+def _resolve_overlaps(segments: list[Segment], audio, sample_rate) -> list[Segment]:
     """PyAnnote marks overlapping speech for both speakers. Transcribing both would
     duplicate the text, so: a segment fully inside another is dropped (short interjection),
-    a partial overlap cuts the previous segment where the next speaker starts."""
+    a partial overlap is cut at the quietest point inside the overlapping part."""
     result: list[Segment] = []
     for seg in sorted(segments, key=lambda s: (s.start, -s.end)):
         if result and seg.start < result[-1].end:
             prev = result[-1]
             if seg.end <= prev.end:
                 continue
-            prev.end = seg.start
+            cut = _quietest_point(audio, sample_rate, seg.start, prev.end)
+            prev.end = cut
+            seg.start = cut
         result.append(seg)
     return [s for s in result if s.duration > 0]
 
 
-def build_segments(turns: list[tuple[float, float, str]], audio_duration: float) -> list[Segment]:
+def _split_long(seg: Segment, audio, sample_rate) -> list[Segment]:
+    """Split segments longer than MAX_SEGMENT_SEC at pauses, never in the middle of a word."""
+    parts, cur = [], seg.start
+    while seg.end - cur > config.MAX_SEGMENT_SEC:
+        hi = cur + config.MAX_SEGMENT_SEC
+        cut = _quietest_point(audio, sample_rate, hi - 5.0, hi)
+        parts.append(Segment(cur, cut, seg.speaker))
+        cur = cut
+    parts.append(Segment(cur, seg.end, seg.speaker))
+    return parts
+
+
+def build_segments(turns: list[tuple[float, float, str]], audio_duration: float,
+                   audio: np.ndarray | None = None, sample_rate: int = 16000) -> list[Segment]:
+    """Speaker labels -> 1/2 by order of appearance, merge, resolve overlaps, drop tiny, split long."""
     if not turns:
         turns = [(0.0, audio_duration, "SPEAKER_00")]
 
@@ -76,16 +114,10 @@ def build_segments(turns: list[tuple[float, float, str]], audio_duration: float)
         else:
             merged.append(Segment(start, end, spk))
 
-    merged = _resolve_overlaps(merged)
+    merged = _resolve_overlaps(merged, audio, sample_rate)
     merged = [s for s in merged if s.duration >= config.MIN_SEGMENT_SEC]
 
     result: list[Segment] = []
     for s in merged:
-        if s.duration <= config.MAX_SEGMENT_SEC:
-            result.append(s)
-            continue
-        parts = int(np.ceil(s.duration / config.MAX_SEGMENT_SEC))
-        step = s.duration / parts
-        for i in range(parts):
-            result.append(Segment(s.start + i * step, s.start + (i + 1) * step, s.speaker))
+        result.extend(_split_long(s, audio, sample_rate))
     return result

@@ -9,6 +9,8 @@ TORCH_THREADS = int(os.getenv("TORCH_THREADS", "2"))
 
 DIARIZATION_MODEL = os.getenv("DIARIZATION_MODEL", "pyannote/speaker-diarization-3.1")
 MAX_SPEAKERS = 2
+# sliding-window step for pyannote (default 1.0 s; bigger = faster)
+DIARIZATION_STEP_SEC = float(os.getenv("DIARIZATION_STEP_SEC", "2.5"))
 
 WHISPER_BASE = "openai/whisper-large-v3-turbo"
 WHISPER_LORA = "vezilka-ai/vezilka-whisper-large-v3-turbo-mk-lora"
@@ -16,6 +18,8 @@ MOONSHINE_BASE = "vezilka-ai/vezilka-moonshine-base-mk"
 MOONSHINE_TINY = "vezilka-ai/vezilka-moonshine-tiny-mk-lr5e-4"
 
 WHISPER_NUM_BEAMS = int(os.getenv("WHISPER_NUM_BEAMS", "1"))
+# segments per Whisper generate() call
+WHISPER_BATCH_SIZE = int(os.getenv("WHISPER_BATCH_SIZE", "4"))
 
 MAX_SEGMENT_SEC = float(os.getenv("MAX_SEGMENT_SEC", "20"))
 # shorter segments are mostly breaths/laughs and make the models hallucinate
@@ -25,7 +29,7 @@ MERGE_GAP_SEC = 0.5
 
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 LLM_CORRECT_TEXT = os.getenv("LLM_CORRECT_TEXT", "true").lower() == "true"
-LLM_TIMEOUT_SEC = int(os.getenv("LLM_TIMEOUT_SEC", "120"))
+LLM_TIMEOUT_SEC = int(os.getenv("LLM_TIMEOUT_SEC", "45"))
 
 QUALITY_WEIGHT = float(os.getenv("QUALITY_WEIGHT", "0.85"))
 SPEED_WEIGHT = 1.0 - QUALITY_WEIGHT

@@ -21,6 +21,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [openId, setOpenId] = useState(null);
+  const [playing, setPlaying] = useState(null);
   const inputRef = useRef(null);
 
   const refresh = () => api.list().then(setVideos).catch((e) => setError(e.message));
@@ -88,17 +89,19 @@ export default function App() {
           )}
           {videos.map((v) => (
             <VideoRow key={v.id} v={v} open={openId === v.id}
+                      onPlay={() => setPlaying(v)}
                       toggle={() => setOpenId(openId === v.id ? null : v.id)}
                       onRetry={() => act(() => api.retry(v.id))}
                       onDelete={() => act(() => api.remove(v.id))} />
           ))}
         </tbody>
       </table>
+      {playing && <Player v={playing} onClose={() => setPlaying(null)} />}
     </main>
   );
 }
 
-function VideoRow({ v, open, toggle, onRetry, onDelete }) {
+function VideoRow({ v, open, toggle, onPlay, onRetry, onDelete }) {
   return (
     <>
       <tr>
@@ -113,7 +116,8 @@ function VideoRow({ v, open, toggle, onRetry, onDelete }) {
         <td className="actions">
           {v.status === "FINISHED" && (
             <>
-              <a className="btn primary" href={`/api/videos/${v.id}/download`}>Симни</a>
+              <button className="btn primary" onClick={onPlay}>Гледај</button>
+              <a className="btn" href={`/api/videos/${v.id}/download`}>Симни</a>
               <button className="btn" onClick={toggle}>{open ? "Скриј" : "Детали"}</button>
             </>
           )}
@@ -165,6 +169,30 @@ function Details({ v }) {
               <span className="time">{t.start.toFixed(1)}–{t.end.toFixed(1)}s</span> {t.text}
             </p>
           ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Player({ v, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <span className="name" title={v.originalFilename}>{v.originalFilename}</span>
+          <button className="btn ghost" onClick={onClose}>✕</button>
+        </div>
+        <video src={`/api/videos/${v.id}/stream`} controls autoPlay playsInline />
+        <div className="modal-foot">
+          <span className="msg">Модел: {v.selectedModel} · говорници: {v.speakerCount ?? "?"}</span>
+          <a className="btn primary" href={`/api/videos/${v.id}/download`}>Симни</a>
         </div>
       </div>
     </div>

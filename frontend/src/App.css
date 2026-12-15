@@ -60,3 +60,11 @@ th { background: #fafbfc; font-size: 13px; color: #5b6270; font-weight: 600; }
 .transcript .time { color: #8a909c; font-size: 12px; margin-right: 6px; }
 
 @media (max-width: 800px) { .details-grid { grid-template-columns: 1fr; } }
+
+.modal { position: fixed; inset: 0; background: rgba(15, 18, 24, .75); display: flex;
+  align-items: center; justify-content: center; z-index: 10; padding: 20px; }
+.modal-box { background: #fff; border-radius: 12px; padding: 12px; max-height: 100%;
+  display: flex; flex-direction: column; gap: 8px; }
+.modal-head, .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-head .name { font-weight: 600; max-width: 360px; }
+.modal video { max-height: calc(100vh - 140px); max-width: min(90vw, 900px); border-radius: 8px; background: #000; }

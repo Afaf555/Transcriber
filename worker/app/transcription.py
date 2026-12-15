@@ -86,6 +86,18 @@ class WhisperLoraModel(AsrModel):
                                   num_beams=config.WHISPER_NUM_BEAMS)
         return self.processor.batch_decode(ids, skip_special_tokens=True)[0]
 
+    def transcribe_batch(self, chunks: list[np.ndarray]) -> list[str]:
+        """Whisper pads every input to 30 s, so short segments cost as much as long ones.
+        Running several in one generate() call uses the CPU much better than one by one."""
+        import torch
+        self.ensure_loaded()
+        features = self.processor(chunks, sampling_rate=SAMPLE_RATE,
+                                  return_tensors="pt").input_features
+        with self._run_lock, torch.inference_mode():
+            ids = self.model.generate(features, language="mk", task="transcribe",
+                                      num_beams=config.WHISPER_NUM_BEAMS)
+        return [clean_text(t) for t in self.processor.batch_decode(ids, skip_special_tokens=True)]
+
 
 class MoonshineModel(AsrModel):
     def __init__(self, name: str, repo: str, base_repo: str):
@@ -123,18 +135,37 @@ MODELS: list[AsrModel] = [
 ]
 
 
+def _chunks(audio: np.ndarray, segments) -> list[np.ndarray]:
+    """Audio per segment, padded only into real gaps (never into the neighbour segment,
+    otherwise the same word ends up in both subtitles)."""
+    out = []
+    for i, seg in enumerate(segments):
+        prev_end = segments[i - 1].end if i > 0 else 0.0
+        next_start = segments[i + 1].start if i + 1 < len(segments) else seg.end + 1.0
+        pad_before = min(config.SEGMENT_PAD_SEC, max(0.0, (seg.start - prev_end) / 2))
+        pad_after = min(config.SEGMENT_PAD_SEC, max(0.0, (next_start - seg.end) / 2))
+        start = max(0.0, seg.start - pad_before)
+        end = seg.end + pad_after
+        out.append(audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)])
+    return out
+
+
 def transcribe_segments(model: AsrModel, audio: np.ndarray, segments,
                         on_progress=None) -> tuple[list[str], float]:
+    """Returns text per segment and pure inference time in seconds (loading excluded)."""
     model.ensure_loaded()
-    texts = []
+    chunks = _chunks(audio, segments)
+    texts: list[str] = []
     elapsed = 0.0
-    for i, seg in enumerate(segments):
-        start = max(0.0, seg.start - config.SEGMENT_PAD_SEC)
-        end = seg.end + config.SEGMENT_PAD_SEC
-        chunk = audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]
+    step = config.WHISPER_BATCH_SIZE if hasattr(model, "transcribe_batch") else 1
+    for i in range(0, len(chunks), step):
+        batch = chunks[i:i + step]
         started = time.perf_counter()
-        texts.append(model.transcribe(chunk) if len(chunk) > 0 else "")
+        if step > 1:
+            texts.extend(model.transcribe_batch(batch))
+        else:
+            texts.append(model.transcribe(batch[0]) if len(batch[0]) > 0 else "")
         elapsed += time.perf_counter() - started
         if on_progress:
-            on_progress(i + 1, len(segments))
+            on_progress(len(texts), len(segments))
     return texts, elapsed
