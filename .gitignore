@@ -7,3 +7,16 @@ __pycache__/
 *.pyc
 .idea/
 .vscode/
+
+# benchmark: zvuk i videa ne odat vo git
+benchmark/audio/
+benchmark/.venv/
+*.flac
+*.wav
+*.m4a
+*.webm
+*.opus
+*.mp3
+*.mp4
+*.mkv
+.DS_Store

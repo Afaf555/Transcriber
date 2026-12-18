@@ -1,0 +1,14 @@
+{
+ "id": "01",
+ "model": "moonshine-tiny-mk",
+ "seconds": 25.286071092989005,
+ "clip_sec": 121.2,
+ "segments": 14,
+ "load_sec_not_counted": 1.8122405009999056,
+ "torch": "2.5.1",
+ "torch_threads": 2,
+ "python": "3.11.18",
+ "cpus_visible": 10,
+ "whisper_num_beams": 1,
+ "segment_pad_sec": 0.15
+}

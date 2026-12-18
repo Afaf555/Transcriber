@@ -1,0 +1,14 @@
+{
+ "id": "05",
+ "model": "whisper-large-v3-turbo-mk",
+ "seconds": 213.14602593200834,
+ "clip_sec": 71.1,
+ "segments": 17,
+ "load_sec_not_counted": 5.720888251998986,
+ "torch": "2.5.1",
+ "torch_threads": 2,
+ "python": "3.11.18",
+ "cpus_visible": 10,
+ "whisper_num_beams": 1,
+ "segment_pad_sec": 0.15
+}

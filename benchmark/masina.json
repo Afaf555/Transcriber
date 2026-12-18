@@ -1,0 +1,10 @@
+{
+  "cpu": "Apple M4",
+  "cpu_cores": 10,
+  "ram_gb": 16,
+  "macos": "15.5",
+  "docker": "29.2.0",
+  "docker_cpus": 10,
+  "docker_mem_gb": 7.7,
+  "date": "2026-12-17"
+}
