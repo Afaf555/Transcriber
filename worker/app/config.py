@@ -17,6 +17,9 @@ WHISPER_LORA = "vezilka-ai/vezilka-whisper-large-v3-turbo-mk-lora"
 MOONSHINE_BASE = "vezilka-ai/vezilka-moonshine-base-mk"
 MOONSHINE_TINY = "vezilka-ai/vezilka-moonshine-tiny-mk-lr5e-4"
 
+# The one model the app uses: whisper (default, best in benchmark/), moonshine-base or moonshine-tiny
+ASR_MODEL = os.getenv("ASR_MODEL", "whisper")
+
 WHISPER_NUM_BEAMS = int(os.getenv("WHISPER_NUM_BEAMS", "1"))
 # segments per Whisper generate() call
 WHISPER_BATCH_SIZE = int(os.getenv("WHISPER_BATCH_SIZE", "4"))
@@ -27,9 +30,14 @@ MIN_SEGMENT_SEC = float(os.getenv("MIN_SEGMENT_SEC", "0.6"))
 SEGMENT_PAD_SEC = 0.15
 MERGE_GAP_SEC = 0.5
 
+# Subtitles from Whisper word timestamps
+SPEECH_GAP_SEC = 0.5  # pyannote turns (any speaker) closer than this are transcribed together
+PHRASE_GAP_SEC = 0.4  # a pause this long ends a phrase; every phrase gets one speaker
+CUE_GAP_SEC = 0.7     # a pause this long starts a new subtitle
+# a subtitle stays at most this long after its last word is spoken
+SUBTITLE_END_PAD_SEC = float(os.getenv("SUBTITLE_END_PAD_SEC", "0.5"))
+MIN_CUE_SEC = 0.7     # shortest time a subtitle is shown (if the next one leaves room)
+
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 LLM_CORRECT_TEXT = os.getenv("LLM_CORRECT_TEXT", "true").lower() == "true"
 LLM_TIMEOUT_SEC = int(os.getenv("LLM_TIMEOUT_SEC", "45"))
-
-QUALITY_WEIGHT = float(os.getenv("QUALITY_WEIGHT", "0.85"))
-SPEED_WEIGHT = 1.0 - QUALITY_WEIGHT

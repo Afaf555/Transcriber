@@ -20,3 +20,4 @@ benchmark/.venv/
 *.mp4
 *.mkv
 .DS_Store
+.claude/

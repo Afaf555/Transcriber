@@ -60,7 +60,7 @@ export default function App() {
       <h1>Титлови за рилови</h1>
       <p className="sub">
         Прикачи едно или повеќе видеа. Секое се обработува во позадина: дијаризација (PyAnnote),
-        транскрипција со три модели, избор на најдобриот и лепење титлови
+        транскрипција со еден модел (Whisper) и лепење титлови
         (<span className="spk1">говорник 1</span> / <span className="spk2">говорник 2</span>).
       </p>
 
@@ -135,31 +135,24 @@ function VideoRow({ v, open, toggle, onPlay, onRetry, onDelete }) {
 }
 
 function Details({ v }) {
-  const stats = v.modelStats || [];
+  const stats = Array.isArray(v.modelStats) ? v.modelStats : [];
   const transcript = v.transcript || [];
+  // new videos have one entry; old ones (three models) keep all three -> show the chosen one
+  const used = stats.find((s) => s.model === v.selectedModel) || stats[0] || {};
   return (
     <div className="details-grid">
       <div>
-        <h3>Споредба на моделите</h3>
-        <table className="inner">
-          <thead>
-            <tr><th>Модел</th><th>Време (s)</th><th>RTF</th><th>Квалитет</th><th>Брзина</th><th>Скор</th></tr>
-          </thead>
-          <tbody>
-            {stats.map((s) => (
-              <tr key={s.model} className={s.model === v.selectedModel ? "chosen" : ""}>
-                <td>{s.model}</td>
-                <td>{s.seconds}</td>
-                <td>{s.rtf}</td>
-                <td title={s.llmScore != null ? "LLM оценка" : "согласност со другите модели"}>
-                  {s.quality}{s.llmScore != null ? " (LLM)" : ""}
-                </td>
-                <td>{s.speedScore}</td>
-                <td><b>{s.score}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h3>Транскрипција</h3>
+        <dl className="facts">
+          <dt>Модел</dt><dd>{v.selectedModel || used.model || "—"}</dd>
+          <dt>Време на транскрипција</dt><dd>{used.seconds != null ? `${used.seconds} s` : "—"}</dd>
+          <dt>RTF</dt><dd>{used.rtf ?? "—"}</dd>
+        </dl>
+        {stats.length > 1 && (
+          <p className="old-note">
+            Старо видео: обработено со {stats.length} модели, избран е {v.selectedModel}.
+          </p>
+        )}
       </div>
       <div>
         <h3>Транскрипт ({v.speakerCount ?? "?"} говорници)</h3>

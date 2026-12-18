@@ -1,7 +1,6 @@
 import json
 import logging
 import re
-import string
 
 from . import config
 
@@ -28,39 +27,6 @@ def _parse_json(raw: str):
     if not match:
         raise ValueError(f"No JSON in LLM answer: {raw[:200]}")
     return json.loads(match.group(0))
-
-
-def judge(results: dict[str, dict], segments) -> dict[str, float] | None:
-    if not enabled():
-        return None
-    names = list(results)
-    letters = dict(zip(string.ascii_uppercase, names))
-
-    lines = []
-    for i, seg in enumerate(segments):
-        lines.append(f"Segment {i + 1} (speaker {seg.speaker}, {seg.start:.1f}-{seg.end:.1f}s):")
-        for letter, name in letters.items():
-            lines.append(f"  {letter}: {results[name]['texts'][i]}")
-
-    prompt = (
-        "You are evaluating Macedonian speech-to-text outputs of the same short video.\n"
-        "For every segment there are transcripts from different systems (letters).\n"
-        "Judge each system over ALL segments: correct Macedonian words, grammar, "
-        "no hallucinated or missing content, plausible meaning.\n"
-        "Answer ONLY with JSON: {\"scores\": {\"A\": 0-10, ...}, \"reason\": \"short\"}\n\n"
-        + "\n".join(lines)
-    )
-    try:
-        data = _parse_json(_complete(prompt))
-        scores = {letters[k]: max(0.0, min(10.0, float(v))) / 10.0
-                  for k, v in data["scores"].items() if k in letters}
-        if set(scores) != set(names):
-            raise ValueError(f"Missing scores: {data}")
-        log.info("LLM judge: %s (%s)", scores, data.get("reason", ""))
-        return scores
-    except Exception as e:
-        log.warning("LLM judge failed, falling back to consensus: %s", e)
-        return None
 
 
 def correct(texts: list[str]) -> list[str]:
@@ -96,9 +62,14 @@ def correct(texts: list[str]) -> list[str]:
         return texts
 
 
+def normalize(text: str) -> str:
+    text = text.lower()
+    text = re.sub(r"[^\w\s]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _similar(a: str, b: str) -> bool:
     import jiwer
-    from .selection import normalize
     na, nb = normalize(a), normalize(b)
     if not na:
         return False
