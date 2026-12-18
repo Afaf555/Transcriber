@@ -13,6 +13,8 @@ public record ProgressUpdateDto(
         Integer speakerCount,
         String outputPath,
         String modelStats,
-        String transcript
+        String transcript,
+        String title,
+        String inputPath
 ) {
 }

@@ -11,6 +11,8 @@ public interface VideoJobApplicationService {
 
     List<DisplayVideoJobDto> upload(List<MultipartFile> files);
 
+    DisplayVideoJobDto addLink(String url);
+
     List<DisplayVideoJobDto> findAll();
 
     DisplayVideoJobDto findById(Long id);

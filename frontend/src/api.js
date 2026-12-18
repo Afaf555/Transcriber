@@ -15,6 +15,12 @@ export const api = {
     files.forEach((f) => form.append("files", f));
     return fetch(BASE, { method: "POST", body: form }).then(handle);
   },
+  addLink: (url) =>
+    fetch(`${BASE}/link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    }).then(handle),
   retry: (id) => fetch(`${BASE}/${id}/retry`, { method: "POST" }).then(handle),
   remove: (id) => fetch(`${BASE}/${id}`, { method: "DELETE" }).then(handle),
   downloadUrl: (id) => `${BASE}/${id}/download`,

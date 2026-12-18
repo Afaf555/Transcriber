@@ -10,6 +10,8 @@ public interface VideoJobService {
 
     VideoJob create(String originalFilename);
 
+    VideoJob createFromLink(String url, String displayName);
+
     VideoJob findById(Long id);
 
     List<VideoJob> findAll();

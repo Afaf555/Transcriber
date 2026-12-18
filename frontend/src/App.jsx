@@ -3,6 +3,7 @@ import { api } from "./api";
 
 const STATUS_LABELS = {
   UPLOADED: "Прикачено",
+  DOWNLOADING: "Симнување",
   QUEUED: "Во редица",
   EXTRACTING_AUDIO: "Аудио (FLAC)",
   DIARIZING: "Дијаризација",
@@ -22,6 +23,8 @@ export default function App() {
   const [dragOver, setDragOver] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [playing, setPlaying] = useState(null);
+  const [link, setLink] = useState("");
+  const [adding, setAdding] = useState(false);
   const inputRef = useRef(null);
 
   const refresh = () => api.list().then(setVideos).catch((e) => setError(e.message));
@@ -53,13 +56,32 @@ export default function App() {
     }
   };
 
+  // only this button waits for the (short) request; uploads and other links stay available
+  const addLink = async (e) => {
+    e.preventDefault();
+    const url = link.trim();
+    if (!url) return;
+    setError("");
+    setAdding(true);
+    try {
+      await api.addLink(url);
+      setLink("");
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAdding(false);
+    }
+  };
+
   const act = (fn) => fn().then(refresh).catch((e) => setError(e.message));
 
   return (
     <main>
       <h1>Титлови за рилови</h1>
       <p className="sub">
-        Прикачи едно или повеќе видеа. Секое се обработува во позадина: дијаризација (PyAnnote),
+        Прикачи едно или повеќе видеа или внеси линк (YouTube, Shorts, TikTok, до 5 минути).
+        Секое се обработува во позадина: дијаризација (PyAnnote),
         транскрипција со еден модел (Whisper) и лепење титлови
         (<span className="spk1">говорник 1</span> / <span className="spk2">говорник 2</span>).
       </p>
@@ -74,6 +96,14 @@ export default function App() {
                onChange={(e) => upload(e.target.files)} />
         {uploading ? "Се прикачува…" : "Повлечи видеа тука или кликни за избор (може повеќе)"}
       </label>
+
+      <form className="link-row" onSubmit={addLink}>
+        <input type="url" value={link} onChange={(e) => setLink(e.target.value)}
+               placeholder="Линк од YouTube, YouTube Shorts или TikTok" aria-label="Линк од видео" />
+        <button className="btn primary" type="submit" disabled={adding || !link.trim()}>
+          {adding ? "Се додава…" : "Додади"}
+        </button>
+      </form>
 
       {error && <div className="error">{error}</div>}
 
@@ -106,7 +136,12 @@ function VideoRow({ v, open, toggle, onPlay, onRetry, onDelete }) {
     <>
       <tr>
         <td>{v.id}</td>
-        <td className="name" title={v.originalFilename}>{v.originalFilename}</td>
+        <td className="name" title={v.sourceUrl ? `${v.originalFilename}\n${v.sourceUrl}` : v.originalFilename}>
+          {v.sourceUrl && (
+            <a className="src" href={v.sourceUrl} target="_blank" rel="noreferrer" title={v.sourceUrl}>🔗</a>
+          )}
+          {v.originalFilename}
+        </td>
         <td><span className={`badge ${v.status}`}>{STATUS_LABELS[v.status] || v.status}</span></td>
         <td>
           <div className="bar"><div style={{ width: `${v.progress ?? 0}%` }} /></div>

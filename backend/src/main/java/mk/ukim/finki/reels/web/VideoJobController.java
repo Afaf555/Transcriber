@@ -2,6 +2,8 @@ package mk.ukim.finki.reels.web;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import mk.ukim.finki.reels.model.dto.AddLinkDto;
 import mk.ukim.finki.reels.model.dto.DisplayVideoJobDto;
 import mk.ukim.finki.reels.service.application.VideoJobApplicationService;
 import org.springframework.core.io.Resource;
@@ -30,6 +32,13 @@ public class VideoJobController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<List<DisplayVideoJobDto>> upload(@RequestPart("files") List<MultipartFile> files) {
         return ResponseEntity.ok(videoJobApplicationService.upload(files));
+    }
+
+    @Operation(summary = "Add a video by link (YouTube, YouTube Shorts, TikTok; max 5 minutes, no playlists). "
+            + "Returns at once with status DOWNLOADING; the worker downloads and processes it in the background")
+    @PostMapping(value = "/link", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<DisplayVideoJobDto> addLink(@Valid @RequestBody AddLinkDto body) {
+        return ResponseEntity.ok(videoJobApplicationService.addLink(body.url()));
     }
 
     @Operation(summary = "All videos with their status and progress")

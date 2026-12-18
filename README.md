@@ -14,10 +14,15 @@ React (3000) ──► Spring Boot API (8081) ──► Python worker (8000, с�
                                     (uploads/, work/, outputs/)
 ```
 
+Видеото може да се прикачи како фајл или да се внесе линк од **YouTube, YouTube Shorts или TikTok**
+(најмногу 5 минути, без плејлисти). Линковите се симнуваат со **yt-dlp** во посебен ред
+(`DOWNLOAD_CONCURRENCY`, стандардно 3), па никогаш не чекаат на видеата што се обработуваат.
+
 Pipeline во worker-от (секое видео во своја нишка, `WORKER_CONCURRENCY` паралелно):
 
 | Чекор | Статус | Што прави |
 |---|---|---|
+| 0 | `DOWNLOADING` | само за линк: yt-dlp ги чита податоците (одбива плејлиста, видео во живо, подолго од `MAX_VIDEO_SEC` = 300 s), го зема насловот и го симнува видеото (mp4 до 1080p) → `QUEUED`. Ако не успее (приватно, бара најава, не постои), видеото е `FAILED` со порака на македонски |
 | 1 | `EXTRACTING_AUDIO` | MP4 → 16 kHz mono **FLAC** (ffmpeg) |
 | 2 | `DIARIZING` | **PyAnnote** `speaker-diarization-3.1`, max 2 говорници → кој зборува од–до. Деловите со говор (без оглед на говорникот) се спојуваат во делови за транскрипција (сечење >20 s на тивко место), за ниеден збор да не се пресече |
 | 3 | `TRANSCRIBING` | **еден модел**, избран со `ASR_MODEL` (стандардно Whisper large-v3-turbo MK со LoRA); се мерат времето и RTF. Whisper дава и време за секој збор; секоја реченица (до точка или пауза) добива говорник според PyAnnote, а при преклоп предност има пократкиот дел (упадицата). Ако е зададен `LLM_MODEL`, LLM (преку LiteLLM) ги поправа само очигледните правописни грешки во титловите |
@@ -78,10 +83,11 @@ docker compose exec worker python preload_models.py
 | Метод | Патека | Опис |
 |---|---|---|
 | POST | `/api/videos` | multipart `files` (едно или повеќе видеа) |
+| POST | `/api/videos/link` | JSON `{"url": "..."}`: YouTube, Shorts или TikTok; веднаш враќа видео со статус `DOWNLOADING` |
 | GET | `/api/videos` | листа со статус, напредок, модел |
 | GET | `/api/videos/{id}` | детали: модел, време и RTF на транскрипцијата, транскрипт |
 | GET | `/api/videos/{id}/download` | видео со титлови (само `FINISHED`) |
-| POST | `/api/videos/{id}/retry` | повторно за `FAILED` |
+| POST | `/api/videos/{id}/retry` | повторно за `FAILED` (видео од линк повторно се симнува ако нема фајл) |
 | DELETE | `/api/videos/{id}` | брише видео и фајлови |
 | PUT | `/api/internal/videos/{id}/progress` | callback од worker-от |
 
@@ -97,5 +103,6 @@ cd frontend && npm install && npm run dev              # http://localhost:5173
 Backend и worker мора да го гледаат истиот `data` директориум.
 
 ## Ограничувања (CPU)
+- YouTube и TikTok често го менуваат начинот на кој се симнуваат видеата. Ако линковите престанат да работат, нова верзија на yt-dlp се зема со `docker compose build --no-cache worker`.
 - Whisper large-v3-turbo на CPU е бавен (во тестот RTF ≈ 2,1, т.е. околу 2 минути за 1 минута видео); Moonshine е многу побрз, но греши повеќе.
 - Ако се рестартира worker-от додека работи, видеата во тек остануваат во статус што не завршил — избриши ги или прикачи ги повторно.

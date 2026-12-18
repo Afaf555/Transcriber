@@ -4,6 +4,7 @@ import mk.ukim.finki.reels.model.exception.InvalidVideoException;
 import mk.ukim.finki.reels.model.exception.VideoJobNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -21,6 +22,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidVideoException.class)
     public ResponseEntity<Map<String, String>> badRequest(InvalidVideoException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> invalidBody(MethodArgumentNotValidException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Внеси линк од видео."));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

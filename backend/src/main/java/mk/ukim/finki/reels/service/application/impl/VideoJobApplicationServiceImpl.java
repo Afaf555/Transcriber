@@ -18,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -31,6 +32,9 @@ public class VideoJobApplicationServiceImpl implements VideoJobApplicationServic
 
     private static final Logger log = LoggerFactory.getLogger(VideoJobApplicationServiceImpl.class);
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".mp4", ".mov", ".m4v", ".webm", ".mkv");
+    private static final Set<String> ALLOWED_HOSTS = Set.of(
+            "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
+            "tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com");
 
     private final VideoJobService videoJobService;
     private final WorkerClient workerClient;
@@ -67,6 +71,48 @@ public class VideoJobApplicationServiceImpl implements VideoJobApplicationServic
             created.add(DisplayVideoJobDto.from(dispatch(job.getId())));
         }
         return created;
+    }
+
+    @Override
+    public DisplayVideoJobDto addLink(String url) {
+        String link = validateLink(url);
+        String shown = link.length() > 120 ? link.substring(0, 120) + "…" : link;
+        VideoJob job = videoJobService.createFromLink(link, shown);
+        return DisplayVideoJobDto.from(startDownload(job.getId(), link));
+    }
+
+    /** Returns at once: the worker downloads in its own queue and reports progress. */
+    private VideoJob startDownload(Long id, String url) {
+        try {
+            workerClient.download(id, url, uploadDir.resolve(id + ".mp4").toString());
+            return videoJobService.findById(id);
+        } catch (Exception e) {
+            log.error("Worker unreachable for video {}", id, e);
+            return videoJobService.updateStatus(id, VideoStatus.FAILED, 100, "Worker unreachable: " + e.getMessage());
+        }
+    }
+
+    private static String validateLink(String url) {
+        String link = url == null ? "" : url.strip();
+        if (link.isEmpty()) {
+            throw new InvalidVideoException("Внеси линк од видео.");
+        }
+        URI uri;
+        try {
+            uri = URI.create(link);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidVideoException("Ова не е исправен линк.");
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        if (!(scheme.equals("http") || scheme.equals("https")) || !ALLOWED_HOSTS.contains(host)) {
+            throw new InvalidVideoException("Линкот не е поддржан. Дозволени се YouTube, YouTube Shorts и TikTok.");
+        }
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
+        if (path.startsWith("/playlist")) {
+            throw new InvalidVideoException("Плејлисти не се поддржани. Внеси линк од едно видео.");
+        }
+        return link;
     }
 
     private VideoJob dispatch(Long id) {
@@ -117,6 +163,11 @@ public class VideoJobApplicationServiceImpl implements VideoJobApplicationServic
             throw new InvalidVideoException("Only failed videos can be retried");
         }
         videoJobService.resetForRetry(id);
+        boolean downloaded = job.getInputPath() != null && Files.exists(Path.of(job.getInputPath()));
+        if (job.getSourceUrl() != null && !downloaded) {
+            videoJobService.updateStatus(id, VideoStatus.DOWNLOADING, 0, "Чека за симнување");
+            return DisplayVideoJobDto.from(startDownload(id, job.getSourceUrl()));
+        }
         return DisplayVideoJobDto.from(dispatch(id));
     }
 
@@ -136,8 +187,13 @@ public class VideoJobApplicationServiceImpl implements VideoJobApplicationServic
     @Override
     public String outputFilename(Long id) {
         String name = videoJobService.findById(id).getOriginalFilename();
-        String base = name != null && name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : "video";
-        return base + "_titlovi.mp4";
+        String base = name == null || name.isBlank() ? "video" : name.strip();
+        if (ALLOWED_EXTENSIONS.contains(extension(base))) {  // only a real video extension, titles may have dots
+            base = base.substring(0, base.lastIndexOf('.'));
+        }
+        base = base.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").strip();
+        if (base.length() > 100) base = base.substring(0, 100).strip();
+        return (base.isEmpty() ? "video" : base) + "_titlovi.mp4";
     }
 
     @Override

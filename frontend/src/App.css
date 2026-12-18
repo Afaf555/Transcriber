@@ -24,6 +24,16 @@ h1 { margin: 0 0 6px; }
 }
 .drop.over { border-color: #2f6fed; background: #eef3fe; color: #2f6fed; }
 
+.link-row { display: flex; gap: 8px; margin: -4px 0 16px; }
+.link-row input {
+  flex: 1; font: inherit; font-size: 14px; padding: 8px 10px;
+  border: 1px solid #cdd2da; border-radius: 6px; background: #fff;
+}
+.link-row input:focus { outline: 2px solid #2f6fed; outline-offset: -1px; border-color: #2f6fed; }
+.link-row .btn { margin-left: 0; padding: 8px 16px; font-size: 14px; }
+.btn:disabled { opacity: .55; cursor: default; }
+.src { text-decoration: none; margin-right: 6px; }
+
 .error { background: #fdecec; color: #a12121; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
 
 table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; }
@@ -36,6 +46,7 @@ th { background: #fafbfc; font-size: 13px; color: #5b6270; font-weight: 600; }
 .badge.QUEUED, .badge.UPLOADED { background: #eef0f3; color: #5b6270; }
 .badge.FINISHED { background: #e3f6e8; color: #1c7c3a; }
 .badge.FAILED { background: #fdecec; color: #a12121; }
+.badge.DOWNLOADING { background: #fff4d6; color: #8a5a00; }
 
 .bar { height: 8px; background: #eceef2; border-radius: 4px; overflow: hidden; min-width: 140px; }
 .bar > div { height: 100%; background: #2f6fed; transition: width .4s; }

@@ -32,4 +32,14 @@ public class WorkerClient {
                 .retrieve()
                 .toBodilessEntity();
     }
+
+    /** The worker downloads the video in the background and then processes it. */
+    public void download(Long videoId, String url, String outputPath) {
+        restClient.post()
+                .uri("/downloads")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("videoId", videoId, "url", url, "outputPath", outputPath))
+                .retrieve()
+                .toBodilessEntity();
+    }
 }

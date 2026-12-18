@@ -5,6 +5,9 @@ BACKEND_URL = os.getenv("BACKEND_URL", "http://backend:8080")
 HF_TOKEN = os.getenv("HF_TOKEN", "")
 
 WORKER_CONCURRENCY = int(os.getenv("WORKER_CONCURRENCY", "2"))
+# links are downloaded in their own queue, so they never wait for videos being processed
+DOWNLOAD_CONCURRENCY = int(os.getenv("DOWNLOAD_CONCURRENCY", "3"))
+MAX_VIDEO_SEC = int(os.getenv("MAX_VIDEO_SEC", "300"))
 TORCH_THREADS = int(os.getenv("TORCH_THREADS", "2"))
 
 DIARIZATION_MODEL = os.getenv("DIARIZATION_MODEL", "pyannote/speaker-diarization-3.1")

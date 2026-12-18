@@ -7,6 +7,9 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# video from links: yt-dlp + Deno (JavaScript runtime that yt-dlp needs for YouTube)
+RUN pip install --no-cache-dir "yt-dlp[default]"
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 
 COPY app ./app
 COPY preload_models.py .

@@ -27,6 +27,15 @@ public class VideoJobServiceImpl implements VideoJobService {
     }
 
     @Override
+    public VideoJob createFromLink(String url, String displayName) {
+        VideoJob job = new VideoJob(displayName);
+        job.setSourceUrl(url);
+        job.setStatus(VideoStatus.DOWNLOADING);
+        job.setMessage("Чека за симнување");
+        return videoJobRepository.save(job);
+    }
+
+    @Override
     public VideoJob findById(Long id) {
         return videoJobRepository.findById(id).orElseThrow(() -> new VideoJobNotFoundException(id));
     }
@@ -74,6 +83,11 @@ public class VideoJobServiceImpl implements VideoJobService {
         if (update.outputPath() != null) job.setOutputPath(update.outputPath());
         if (update.modelStats() != null) job.setModelStats(update.modelStats());
         if (update.transcript() != null) job.setTranscript(update.transcript());
+        if (update.title() != null && !update.title().isBlank()) {
+            String title = update.title().strip();
+            job.setOriginalFilename(title.length() > 255 ? title.substring(0, 255) : title);
+        }
+        if (update.inputPath() != null) job.setInputPath(update.inputPath());
         job.setUpdatedAt(LocalDateTime.now());
         if (update.status().isTerminal()) {
             job.setFinishedAt(LocalDateTime.now());

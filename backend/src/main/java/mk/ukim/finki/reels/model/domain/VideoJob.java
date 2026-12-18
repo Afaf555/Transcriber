@@ -15,6 +15,9 @@ public class VideoJob {
 
     private String originalFilename;
 
+    @Column(length = 2000)
+    private String sourceUrl;
+
     private String inputPath;
 
     private String outputPath;
@@ -57,6 +60,10 @@ public class VideoJob {
     public Long getId() { return id; }
 
     public String getOriginalFilename() { return originalFilename; }
+    public void setOriginalFilename(String originalFilename) { this.originalFilename = originalFilename; }
+
+    public String getSourceUrl() { return sourceUrl; }
+    public void setSourceUrl(String sourceUrl) { this.sourceUrl = sourceUrl; }
 
     public String getInputPath() { return inputPath; }
     public void setInputPath(String inputPath) { this.inputPath = inputPath; }

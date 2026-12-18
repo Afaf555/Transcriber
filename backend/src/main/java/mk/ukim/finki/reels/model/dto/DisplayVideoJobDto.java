@@ -10,6 +10,7 @@ import java.util.List;
 public record DisplayVideoJobDto(
         Long id,
         String originalFilename,
+        String sourceUrl,
         VideoStatus status,
         Integer progress,
         String message,
@@ -25,6 +26,7 @@ public record DisplayVideoJobDto(
         return new DisplayVideoJobDto(
                 job.getId(),
                 job.getOriginalFilename(),
+                job.getSourceUrl(),
                 job.getStatus(),
                 job.getProgress(),
                 job.getMessage(),

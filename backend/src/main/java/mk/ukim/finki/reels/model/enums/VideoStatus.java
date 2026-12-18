@@ -2,6 +2,7 @@ package mk.ukim.finki.reels.model.enums;
 
 public enum VideoStatus {
     UPLOADED,
+    DOWNLOADING,
     QUEUED,
     EXTRACTING_AUDIO,
     DIARIZING,
