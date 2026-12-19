@@ -12,8 +12,10 @@ TORCH_THREADS = int(os.getenv("TORCH_THREADS", "2"))
 
 DIARIZATION_MODEL = os.getenv("DIARIZATION_MODEL", "pyannote/speaker-diarization-3.1")
 MAX_SPEAKERS = 2
-# sliding-window step for pyannote (default 1.0 s; bigger = faster)
-DIARIZATION_STEP_SEC = float(os.getenv("DIARIZATION_STEP_SEC", "2.5"))
+# sliding-window step for pyannote (its default is 1.0 s; bigger = faster). 2.5 was ~2.5x faster
+# but merged two speakers into one in an interview (1.6 s of 108 s for the second voice instead
+# of 23.6 s); 1.5 and 2.0 did the same. Keep 1.0 unless speed matters more than colours.
+DIARIZATION_STEP_SEC = float(os.getenv("DIARIZATION_STEP_SEC", "1.0"))
 
 WHISPER_BASE = "openai/whisper-large-v3-turbo"
 WHISPER_LORA = "vezilka-ai/vezilka-whisper-large-v3-turbo-mk-lora"
@@ -35,7 +37,12 @@ MERGE_GAP_SEC = 0.5
 
 # Subtitles from Whisper word timestamps
 SPEECH_GAP_SEC = 0.5  # pyannote turns (any speaker) closer than this are transcribed together
-PHRASE_GAP_SEC = 0.4  # a pause this long ends a phrase; every phrase gets one speaker
+PHRASE_GAP_SEC = 0.4  # a pause this long ends a phrase; a phrase gets the speaker of most of it,
+# but words that PyAnnote gives to the other speaker are split off when they last about
+# SPEAKER_SPLIT_MIN_SEC and are at least SPEAKER_SPLIT_MIN_WORDS words. Shorter bits stay: PyAnnote
+# often marks a short overlap of the other voice (0.2-0.7 s) where it is still the same speaker.
+SPEAKER_SPLIT_MIN_SEC = 0.9
+SPEAKER_SPLIT_MIN_WORDS = 3
 CUE_GAP_SEC = 0.7     # a pause this long starts a new subtitle
 # a subtitle stays at most this long after its last word is spoken
 SUBTITLE_END_PAD_SEC = float(os.getenv("SUBTITLE_END_PAD_SEC", "0.5"))

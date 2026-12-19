@@ -33,8 +33,8 @@ def _get_pipeline():
             _pipeline.segmentation_batch_size = 32
             _pipeline.embedding_batch_size = 32
             # PyAnnote slides a 10 s window with a 1 s step -> ~10 passes over every second
-            # of audio (and as many speaker embeddings). A bigger step is several times faster
-            # on CPU and still more than precise enough for subtitles.
+            # of audio (and as many speaker embeddings). A bigger step is faster on CPU, but
+            # with 2.5 s two speakers were merged into one (see config.DIARIZATION_STEP_SEC).
             if hasattr(_pipeline, "_segmentation") and hasattr(_pipeline._segmentation, "step"):
                 _pipeline._segmentation.step = config.DIARIZATION_STEP_SEC
     return _pipeline
@@ -183,10 +183,18 @@ def phrases(words) -> list[list[int]]:
     return groups
 
 
+def _word_speaker(labelled, word) -> int | None:
+    """PyAnnote's speaker for one word (inner turn wins in an overlap); None if no turn there."""
+    credit = _credit(labelled, word.start, max(word.end, word.start + 0.05))
+    return max(credit, key=lambda k: (credit[k], -k)) if credit else None
+
+
 def assign_speakers(words, turns: list[tuple[float, float, str]]) -> list[int]:
     """Speaker (1/2) for every word (objects with .start, .end, .text), from the raw PyAnnote
-    turns. PyAnnote boundaries are only accurate to a few tenths of a second, so the decision is
-    made per phrase: the speaker that covers most of the phrase. No turn there -> nearest one."""
+    turns. PyAnnote boundaries are only accurate to a few tenths of a second, so first every
+    phrase gets the speaker that covers most of it (no turn there -> nearest one). Then a run of
+    words inside the phrase that PyAnnote gives to the other speaker is split off when it is
+    long enough (SPEAKER_SPLIT_MIN_SEC and SPEAKER_SPLIT_MIN_WORDS); short bits stay."""
     labelled = label_turns(turns)
     if not labelled:
         return [1] * len(words)
@@ -202,6 +210,20 @@ def assign_speakers(words, turns: list[tuple[float, float, str]]) -> list[int]:
         else:
             mid = (lo + hi) / 2
             spk = min(labelled, key=lambda t: max(t[0] - mid, mid - t[1], 0.0))[2]
-        for i in group:
-            speakers[i] = spk
+        own = [_word_speaker(labelled, words[i]) for i in group]
+        k = 0
+        while k < len(group):
+            if own[k] is None or own[k] == spk:
+                speakers[group[k]] = spk
+                k += 1
+                continue
+            other, end = own[k], k
+            while end < len(group) and own[end] == other:
+                end += 1
+            run = group[k:end]
+            long_enough = (len(run) >= config.SPEAKER_SPLIT_MIN_WORDS and
+                           words[run[-1]].end - words[run[0]].start >= config.SPEAKER_SPLIT_MIN_SEC)
+            for i in run:
+                speakers[i] = other if long_enough else spk
+            k = end
     return speakers
